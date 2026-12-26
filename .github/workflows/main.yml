@@ -22,26 +22,29 @@ jobs:
           framework = arduino
           EOF
           python3 -c '
-          with open("esp_8_bit.ino", "r") as f:
-              code = f.read()
-          hook = """
+          import glob
+          for path in glob.glob("src/**/*.*", recursive=True):
+              if path.endswith((".h", ".cpp")):
+                  with open(path, "r", errors="ignore") as f:
+                      txt = f.read()
+                  if "ir_get_key" in txt and "uint32_t ir_get_key()" in txt:
+                      patch = """uint32_t ir_get_key() {
             pinMode(14, INPUT_PULLUP);
             pinMode(27, INPUT_PULLUP);
-            uint8_t joy = 0;
             int vx = analogRead(32);
             int vy = analogRead(33);
-            if (vx < 1300) joy |= 0x04;
-            if (vx > 2800) joy |= 0x08;
-            if (vy < 1300) joy |= 0x01;
-            if (vy > 2800) joy |= 0x02;
-            if (digitalRead(14) == LOW) joy |= 0x80;
-            if (digitalRead(27) == LOW) joy |= 0x40;
-            if (joy) emu_hid_ir(joy);
-          """
-          code = code.replace("void loop()", "void loop_orig()")
-          code += "\nvoid loop() {\n" + hook + "\n  loop_orig();\n}\n"
-          with open("esp_8_bit.ino", "w") as f:
-              f.write(code)
+            if (vx < 1300) return 0x00FF22DD; // Izquierda
+            if (vx > 2800) return 0x00FFC23D; // Derecha
+            if (vy < 1300) return 0x00FF629D; // Arriba
+            if (vy > 2800) return 0x00FFA857; // Abajo
+            if (digitalRead(14) == LOW) return 0x00FF02FD; // Boton A
+            if (digitalRead(27) == LOW) return 0x00FF906F; // Start/B
+            return 0;
+          }
+          uint32_t ir_get_key_orig()"""
+                      txt = txt.replace("uint32_t ir_get_key()", patch)
+                      with open(path, "w") as f:
+                          f.write(txt)
           '
 
       - name: Compilar y empaquetar BIN completo
@@ -54,4 +57,3 @@ jobs:
         with:
           name: esp_8_bit_COMPLETO
           path: esp_8_bit_COMPLETO.bin
-
