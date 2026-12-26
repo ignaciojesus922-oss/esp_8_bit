@@ -1,0 +1,56 @@
+name: Compilar ESP_8_BIT
+on:
+  workflow_dispatch:
+  push:
+    branches: [ master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar Arduino CLI y Core ESP32 1.0.6
+        run: |
+          curl -fsSL https://githubusercontent.com | sh
+          ./bin/arduino-cli config init
+          ./bin/arduino-cli config add board_manager.additional_urls https://githubusercontent.com
+          ./bin/arduino-cli core update-index
+          ./bin/arduino-cli core install esp32:esp32@1.0.6
+
+      - name: Configurar pines de joystick y video
+        run: |
+          python3 -c '
+          with open("esp_8_bit.ino", "r") as f:
+              code = f.read()
+          # Agregar lectura de joystick analogico (D32/D33) y botones (D14/D27) al loop
+          hook = """
+            pinMode(14, INPUT_PULLUP);
+            pinMode(27, INPUT_PULLUP);
+            uint8_t joy = 0;
+            int vx = analogRead(32);
+            int vy = analogRead(33);
+            if (vx < 1300) joy |= 0x04;
+            if (vx > 2800) joy |= 0x08;
+            if (vy < 1300) joy |= 0x01;
+            if (vy > 2800) joy |= 0x02;
+            if (digitalRead(14) == LOW) joy |= 0x80;
+            if (digitalRead(27) == LOW) joy |= 0x40;
+            if (joy) hid_update(0, joy);
+          """
+          code = code.replace("void loop()", "void loop_orig()")
+          code += "\nvoid loop() {\n" + hook + "\n  loop_orig();\n}\n"
+          with open("esp_8_bit.ino", "w") as f:
+              f.write(code)
+          '
+
+      - name: Compilar firmware
+        run: |
+          mkdir -p build
+          ./bin/arduino-cli compile --fqbn esp32:esp32:esp32:PartitionScheme=default --output-dir build .
+
+      - name: Subir archivos BIN listos
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp_8_bit_firmware_bin
+          path: build/*.bin
