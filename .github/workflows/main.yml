@@ -20,6 +20,7 @@ jobs:
           platform = espressif32@3.5.0
           board = esp32dev
           framework = arduino
+          build_flags = -Wno-error=reorder -w
           EOF
           python3 -c '
           import glob
@@ -27,18 +28,18 @@ jobs:
               if path.endswith((".h", ".cpp")):
                   with open(path, "r", errors="ignore") as f:
                       txt = f.read()
-                  if "ir_get_key" in txt and "uint32_t ir_get_key()" in txt:
+                  if "uint32_t ir_get_key()" in txt:
                       patch = """uint32_t ir_get_key() {
             pinMode(14, INPUT_PULLUP);
             pinMode(27, INPUT_PULLUP);
             int vx = analogRead(32);
             int vy = analogRead(33);
-            if (vx < 1300) return 0x00FF22DD; // Izquierda
-            if (vx > 2800) return 0x00FFC23D; // Derecha
-            if (vy < 1300) return 0x00FF629D; // Arriba
-            if (vy > 2800) return 0x00FFA857; // Abajo
-            if (digitalRead(14) == LOW) return 0x00FF02FD; // Boton A
-            if (digitalRead(27) == LOW) return 0x00FF906F; // Start/B
+            if (vx < 1300) return 0x00FF22DD;
+            if (vx > 2800) return 0x00FFC23D;
+            if (vy < 1300) return 0x00FF629D;
+            if (vy > 2800) return 0x00FFA857;
+            if (digitalRead(14) == LOW) return 0x00FF02FD;
+            if (digitalRead(27) == LOW) return 0x00FF906F;
             return 0;
           }
           uint32_t ir_get_key_orig()"""
@@ -50,7 +51,8 @@ jobs:
       - name: Compilar y empaquetar BIN completo
         run: |
           pio run
-          python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin -o esp_8_bit_COMPLETO.bin --flash_mode dio --flash_freq 40m --flash_size 4MB 0x1000 ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin 0x8000 .pio/build/esp32dev/partitions.bin 0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin 0x10000 .pio/build/esp32dev/firmware.bin
+          pio run --target buildfs
+          python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin -o esp_8_bit_COMPLETO.bin --flash_mode dio --flash_freq 40m --flash_size 4MB 0x1000 ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin 0x8000 .pio/build/esp32dev/partitions.bin 0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin 0x10000 .pio/build/esp32dev/firmware.bin 0x290000 .pio/build/esp32dev/spiffs.bin
 
       - name: Subir BIN completo listo para flashear
         uses: actions/upload-artifact@v4
