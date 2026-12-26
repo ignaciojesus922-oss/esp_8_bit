@@ -13,15 +13,16 @@ jobs:
       - name: Configurar PlatformIO y pines
         run: |
           pip install -U platformio
-          cp esp_8_bit.ino src/esp_8_bit.ino
           cat << 'EOF' > platformio.ini
+          [platformio]
+          src_dir = .
           [env:esp32dev]
           platform = espressif32@3.5.0
           board = esp32dev
           framework = arduino
           EOF
           python3 -c '
-          with open("src/esp_8_bit.ino", "r") as f:
+          with open("esp_8_bit.ino", "r") as f:
               code = f.read()
           hook = """
             pinMode(14, INPUT_PULLUP);
@@ -39,7 +40,7 @@ jobs:
           """
           code = code.replace("void loop()", "void loop_orig()")
           code += "\nvoid loop() {\n" + hook + "\n  loop_orig();\n}\n"
-          with open("src/esp_8_bit.ino", "w") as f:
+          with open("esp_8_bit.ino", "w") as f:
               f.write(code)
           '
 
@@ -51,3 +52,4 @@ jobs:
         with:
           name: esp_8_bit_firmware_bin
           path: .pio/build/esp32dev/*.bin
+
