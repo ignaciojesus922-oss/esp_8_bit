@@ -36,7 +36,7 @@ jobs:
             if (vy > 2800) joy |= 0x02;
             if (digitalRead(14) == LOW) joy |= 0x80;
             if (digitalRead(27) == LOW) joy |= 0x40;
-            if (joy) hid_update(0, joy);
+            if (joy) emu_hid_ir(joy);
           """
           code = code.replace("void loop()", "void loop_orig()")
           code += "\nvoid loop() {\n" + hook + "\n  loop_orig();\n}\n"
@@ -44,12 +44,14 @@ jobs:
               f.write(code)
           '
 
-      - name: Compilar firmware
-        run: pio run
+      - name: Compilar y empaquetar BIN completo
+        run: |
+          pio run
+          python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin -o esp_8_bit_COMPLETO.bin --flash_mode dio --flash_freq 40m --flash_size 4MB 0x1000 ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin 0x8000 .pio/build/esp32dev/partitions.bin 0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin 0x10000 .pio/build/esp32dev/firmware.bin
 
-      - name: Subir archivos BIN listos
+      - name: Subir BIN completo listo para flashear
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_firmware_bin
-          path: .pio/build/esp32dev/*.bin
+          name: esp_8_bit_COMPLETO
+          path: esp_8_bit_COMPLETO.bin
 
