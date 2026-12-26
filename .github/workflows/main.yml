@@ -48,14 +48,18 @@ jobs:
                           f.write(txt)
           '
 
-      - name: Compilar y empaquetar BIN completo
+      - name: Compilar archivos separados
         run: |
           pio run
           pio run --target buildfs
-          python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32 merge_bin -o esp_8_bit_COMPLETO.bin --flash_mode dio --flash_freq 40m --flash_size 4MB 0x1000 ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin 0x8000 .pio/build/esp32dev/partitions.bin 0xe000 ~/.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin 0x10000 .pio/build/esp32dev/firmware.bin 0x290000 .pio/build/esp32dev/spiffs.bin
+          mkdir -p salida
+          cp ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin salida/1_bootloader.bin
+          cp .pio/build/esp32dev/partitions.bin salida/2_partitions.bin
+          cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
+          cp .pio/build/esp32dev/spiffs.bin salida/4_juegos.bin
 
-      - name: Subir BIN completo listo para flashear
+      - name: Subir archivos BIN separados
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_COMPLETO
-          path: esp_8_bit_COMPLETO.bin
+          name: esp_8_bit_SEPARADOS
+          path: salida/*.bin
