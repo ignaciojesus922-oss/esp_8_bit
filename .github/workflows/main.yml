@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO con diagnostico en pantalla
+      - name: Configurar PlatformIO y controles calibrados
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -27,7 +27,6 @@ jobs:
               txt = f.read()
 
           decl = """#include <stdint.h>
-          #include <stdio.h>
           extern "C" {
             void pinMode(uint8_t pin, uint8_t mode);
             int digitalRead(uint8_t pin);
@@ -42,36 +41,22 @@ jobs:
               static bool j_init = false;
               static uint8_t prev = 0;
               static uint32_t btn_ms = 0;
-              static uint32_t msg_ms = 0;
               if (!j_init) {
                 pinMode(32, 0x05);
-                pinMode(33, 0x05);
-                pinMode(14, 0x05);
-                pinMode(27, 0x05);
                 j_init = true;
               }
               int vx = analogRead(34);
               int vy = analogRead(35);
-              int b32 = digitalRead(32);
-
-              if (millis() - msg_ms > 500) {
-                char dbg[48];
-                snprintf(dbg, sizeof(dbg), "X:%d Y:%d B32:%d", vx, vy, b32);
-                gui_msg(dbg);
-                msg_ms = millis();
-              }
-
               uint8_t cur = 0;
-              if (vx > 50 && vx < 1100) cur |= 1;
-              if (vx > 3000)            cur |= 2;
-              if (vy > 50 && vy < 1100) cur |= 4;
-              if (vy > 3000)            cur |= 8;
+              if (vx < 1000) cur |= 1;   // Izquierda (X=0)
+              if (vx > 3000) cur |= 2;   // Derecha   (X=4095)
+              if (vy < 1000) cur |= 4;   // Arriba    (Y=0)
+              if (vy > 3000) cur |= 8;   // Abajo     (Y=4095)
 
-              bool pressed = (b32 == 0) || (digitalRead(33) == 0) || (digitalRead(14) == 0);
-              if (pressed) {
+              if (digitalRead(32) == 0) {
                 if (btn_ms == 0) btn_ms = millis();
-                cur |= 16;
-                if (millis() - btn_ms > 900) cur |= 32;
+                cur |= 16; // Enter / A (40)
+                if (millis() - btn_ms > 800) cur |= 32; // Mantener 0.8s = Menu/Home (58)
               } else {
                 btn_ms = 0;
               }
@@ -83,7 +68,7 @@ jobs:
                 if (diff & 4)  gui_key(0x52, (cur & 4)  ? 1 : 0, 0);
                 if (diff & 8)  gui_key(0x51, (cur & 8)  ? 1 : 0, 0);
                 if (diff & 16) gui_key(40,   (cur & 16) ? 1 : 0, 0);
-                if (diff & 32) gui_key(41,   (cur & 32) ? 1 : 0, 0);
+                if (diff & 32) gui_key(58,   (cur & 32) ? 1 : 0, 0);
                 prev = cur;
               }
             }"""
@@ -93,14 +78,14 @@ jobs:
               f.write(txt)
           '
 
-      - name: Compilar firmware con texto en pantalla
+      - name: Compilar firmware calibrado
         run: |
           pio run
           mkdir -p salida
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
 
-      - name: Subir firmware diagnostico
+      - name: Subir firmware calibrado
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_PANTALLA_TEST
+          name: esp_8_bit_CALIBRADO_FINAL
           path: salida/3_firmware.bin
