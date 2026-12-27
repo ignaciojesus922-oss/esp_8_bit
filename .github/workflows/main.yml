@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO y controles definitivos
+      - name: Configurar PlatformIO Family Game y controles
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -23,6 +23,12 @@ jobs:
           build_flags = -Wno-error=reorder -w
           EOF
           python3 -c '
+          with open("esp_8_bit.ino", "r", errors="ignore") as f:
+              ino = f.read()
+          ino = ino.replace("#define EMULATOR EMU_ATARI", "#define EMULATOR EMU_NES")
+          with open("esp_8_bit.ino", "w") as f:
+              f.write(ino)
+
           with open("src/gui.cpp", "r", errors="ignore") as f:
               txt = f.read()
 
@@ -41,7 +47,6 @@ jobs:
               static bool j_init = false;
               static uint8_t prev = 0;
               static uint32_t btn_ms = 0;
-              static bool menu_sent = false;
               if (!j_init) {
                 pinMode(32, 0x05);
                 j_init = true;
@@ -49,25 +54,20 @@ jobs:
               int vx = analogRead(34);
               int vy = analogRead(35);
               uint8_t cur = 0;
-              if (vx < 1000) cur |= 1;   // Izquierda (80)
-              if (vx > 3000) cur |= 2;   // Derecha   (79)
-              if (vy < 1000) cur |= 4;   // Arriba    (82)
-              if (vy > 3000) cur |= 8;   // Abajo     (81)
+              if (vx < 1000) cur |= 1;
+              if (vx > 3000) cur |= 2;
+              if (vy < 1000) cur |= 4;
+              if (vy > 3000) cur |= 8;
 
               if (digitalRead(32) == 0) {
-                if (btn_ms == 0) {
-                  btn_ms = millis();
-                  menu_sent = false;
-                }
+                if (btn_ms == 0) btn_ms = millis();
                 if (millis() - btn_ms > 700) {
-                  cur |= 32; // Mantener = Menu / Home (58) sin Fire
-                  menu_sent = true;
+                  cur |= 32;
                 } else {
-                  cur |= 16; // Toque corto = Enter / Fire / Start (40 + 61)
+                  cur |= 16;
                 }
               } else {
                 btn_ms = 0;
-                menu_sent = false;
               }
 
               uint8_t diff = cur ^ prev;
@@ -90,14 +90,14 @@ jobs:
               f.write(txt)
           '
 
-      - name: Compilar firmware definitivo
+      - name: Compilar firmware Family Game
         run: |
           pio run
           mkdir -p salida
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
 
-      - name: Subir firmware definitivo
+      - name: Subir firmware Family Game
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_DEFINITIVO
+          name: esp_8_bit_FAMILY_GAME
           path: salida/3_firmware.bin
