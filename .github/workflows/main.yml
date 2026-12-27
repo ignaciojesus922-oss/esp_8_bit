@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO y meter juegos NES en SPIFFS
+      - name: Configurar PlatformIO y meter juegos NES con nombre corto
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -23,8 +23,15 @@ jobs:
           build_flags = -Wno-error=reorder -w
           EOF
           mkdir -p data/nofrendo data/smsplus data/atari800
-          cp *.nes data/nofrendo/ 2>/dev/null || true
-          cp *.sms data/smsplus/ 2>/dev/null || true
+          python3 -c '
+          import glob, shutil, re
+          for i, f in enumerate(sorted(glob.glob("*.nes"))):
+              short = re.sub(r"[^a-zA-Z0-9]", "", f[:-4])[:14].lower()
+              if not short: short = f"juego{i}"
+              dest = f"data/nofrendo/{short}.nes"
+              print("Copiando:", f, "->", dest)
+              shutil.copy(f, dest)
+          '
 
       - name: Generar particion de juegos
         run: |
