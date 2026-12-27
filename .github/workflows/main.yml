@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO y pines
+      - name: Configurar PlatformIO y controles reales
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -23,35 +23,48 @@ jobs:
           build_flags = -Wno-error=reorder -w
           EOF
           python3 -c '
-          import glob
-          for path in glob.glob("src/**/*.*", recursive=True):
-              if path.endswith((".h", ".cpp")):
-                  with open(path, "r", errors="ignore") as f:
-                      txt = f.read()
-                  if "uint32_t ir_get_key()" in txt:
-                      patch = """uint32_t ir_get_key() {
-            static bool init = false;
-            if (!init) {
+          with open("src/hid_server/hid_server.h", "r", errors="ignore") as f:
+              txt = f.read()
+
+          target = "int hid_update()"
+          if target in txt:
+              idx = txt.find(target)
+              brace = txt.find("{", idx)
+              if brace != -1:
+                  inject = """{
+            static bool j_init = false;
+            static uint8_t prev = 0;
+            if (!j_init) {
               gpio_set_direction((gpio_num_t)14, GPIO_MODE_INPUT);
               gpio_pullup_en((gpio_num_t)14);
               gpio_set_direction((gpio_num_t)27, GPIO_MODE_INPUT);
               gpio_pullup_en((gpio_num_t)27);
-              init = true;
+              j_init = true;
             }
             int vx = analogRead(32);
             int vy = analogRead(33);
-            if (vx > 100 && vx < 1200) return 0x00FF22DD;
-            if (vx > 2900) return 0x00FFC23D;
-            if (vy > 100 && vy < 1200) return 0x00FF629D;
-            if (vy > 2900) return 0x00FFA857;
-            if (!gpio_get_level((gpio_num_t)14)) return 0x00FF02FD;
-            if (!gpio_get_level((gpio_num_t)27)) return 0x00FF906F;
-            return 0;
-          }
-          uint32_t ir_get_key_orig()"""
-                      txt = txt.replace("uint32_t ir_get_key()", patch)
-                      with open(path, "w") as f:
-                          f.write(txt)
+            uint8_t cur = 0;
+            if (vx > 100 && vx < 1200) cur |= 1;
+            if (vx > 2900)             cur |= 2;
+            if (vy > 100 && vy < 1200) cur |= 4;
+            if (vy > 2900)             cur |= 8;
+            if (!gpio_get_level((gpio_num_t)14)) cur |= 16;
+            if (!gpio_get_level((gpio_num_t)27)) cur |= 32;
+            uint8_t diff = cur ^ prev;
+            if (diff) {
+              if (diff & 1)  hid_key(0x50, (cur & 1)  ? 1 : 0);
+              if (diff & 2)  hid_key(0x4F, (cur & 2)  ? 1 : 0);
+              if (diff & 4)  hid_key(0x52, (cur & 4)  ? 1 : 0);
+              if (diff & 8)  hid_key(0x51, (cur & 8)  ? 1 : 0);
+              if (diff & 16) hid_key(0x28, (cur & 16) ? 1 : 0);
+              if (diff & 32) hid_key(0x29, (cur & 32) ? 1 : 0);
+              prev = cur;
+            }
+          """
+                  txt = txt[:brace] + inject + txt[brace+1:]
+                  with open("src/hid_server/hid_server.h", "w") as f:
+                      f.write(txt)
+                  print("PATCHED hid_update OK")
           '
 
       - name: Compilar firmware de controles
@@ -63,5 +76,5 @@ jobs:
       - name: Subir firmware de controles
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_CONTROLES
+          name: esp_8_bit_JOYSTICK_OK
           path: salida/3_firmware.bin
