@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO Salto Puro event_joypad1_a
+      - name: Configurar PlatformIO Salto Puro NES
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -23,30 +23,19 @@ jobs:
           build_flags = -Wno-error=reorder -w
           EOF
           python3 -c '
-          import glob
           with open("esp_8_bit.ino", "r", errors="ignore") as f:
               ino = f.read()
           ino = ino.replace("#define EMULATOR EMU_ATARI", "#define EMULATOR EMU_NES")
           with open("esp_8_bit.ino", "w") as f:
               f.write(ino)
 
-          # Conectar keycode 99 directo a event_joypad1_a en el wrapper de nofrendo
-          patched_nes = False
-          for p in glob.glob("src/**/*.*", recursive=True):
-              if p.endswith((".h", ".cpp", ".c")):
-                  t = open(p, "r", errors="ignore").read()
-                  if "event_joypad1_a" in t and "event.c" not in p:
-                      for line in t.splitlines():
-                          if "event_joypad1_a" in line:
-                              new_line = "case 99: " + line.strip()
-                              t = t.replace(line, new_line + "\n" + line, 1)
-                              open(p, "w").write(t)
-                              print("CONECTADO SALTO A EN:", p, "->", new_line)
-                              patched_nes = True
-                              break
-              if patched_nes:
-                  break
-          assert patched_nes, "No se encontro wrapper de event_joypad1_a"
+          with open("src/emu_nofrendo.cpp", "r", errors="ignore") as f:
+              nes = f.read()
+          target_nes = "case 82: pad(pressed,event_joypad1_up); break;"
+          assert target_nes in nes, "No se encontro case 82 en emu_nofrendo.cpp"
+          nes = nes.replace(target_nes, "case 99: pad(pressed,event_joypad1_a); break;\n            " + target_nes, 1)
+          with open("src/emu_nofrendo.cpp", "w") as f:
+              f.write(nes)
 
           with open("src/gui.cpp", "r", errors="ignore") as f:
               txt = f.read()
@@ -82,7 +71,7 @@ jobs:
               if (vy < 1000) cur |= 4;   // Arriba    (82)
               if (vy > 3000) cur |= 8;   // Abajo     (81)
 
-              // Pulsador negro (D14) = SALTAR PURO (keycode 99 -> event_joypad1_a)
+              // Pulsador negro (D14) = SALTAR PURO (case 99 -> event_joypad1_a)
               bool jump_btn = (digitalRead(14) == 0) || (digitalRead(13) == 0) || (digitalRead(27) == 0) || (digitalRead(33) == 0);
               if (jump_btn) {
                 cur |= 16;
