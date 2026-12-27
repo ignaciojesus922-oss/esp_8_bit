@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO y controles reales
+      - name: Configurar PlatformIO con D34 D35 y D32
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -34,22 +34,30 @@ jobs:
                   inject = """{
             static bool j_init = false;
             static uint8_t prev = 0;
+            static uint32_t btn_down_ms = 0;
             if (!j_init) {
-              gpio_set_direction((gpio_num_t)14, GPIO_MODE_INPUT);
-              gpio_pullup_en((gpio_num_t)14);
-              gpio_set_direction((gpio_num_t)27, GPIO_MODE_INPUT);
-              gpio_pullup_en((gpio_num_t)27);
+              gpio_set_direction((gpio_num_t)32, GPIO_MODE_INPUT);
+              gpio_pullup_en((gpio_num_t)32);
               j_init = true;
             }
-            int vx = analogRead(32);
-            int vy = analogRead(33);
+            int vx = analogRead(34);
+            int vy = analogRead(35);
+
             uint8_t cur = 0;
-            if (vx > 100 && vx < 1200) cur |= 1;
-            if (vx > 2900)             cur |= 2;
-            if (vy > 100 && vy < 1200) cur |= 4;
-            if (vy > 2900)             cur |= 8;
-            if (!gpio_get_level((gpio_num_t)14)) cur |= 16;
-            if (!gpio_get_level((gpio_num_t)27)) cur |= 32;
+            if (vx > 50 && vx < 1100) cur |= 1;   // Izquierda
+            if (vx > 3000)            cur |= 2;   // Derecha
+            if (vy > 50 && vy < 1100) cur |= 4;   // Arriba
+            if (vy > 3000)            cur |= 8;   // Abajo
+
+            bool pressed = !gpio_get_level((gpio_num_t)32);
+            if (pressed) {
+              if (btn_down_ms == 0) btn_down_ms = millis();
+              cur |= 16; // Enter / A
+              if (millis() - btn_down_ms > 900) cur |= 32; // Mantener 1s = Esc / Menu
+            } else {
+              btn_down_ms = 0;
+            }
+
             uint8_t diff = cur ^ prev;
             if (diff) {
               if (diff & 1)  hid_key(0x50, (cur & 1)  ? 1 : 0);
@@ -64,17 +72,16 @@ jobs:
                   txt = txt[:brace] + inject + txt[brace+1:]
                   with open("src/hid_server/hid_server.h", "w") as f:
                       f.write(txt)
-                  print("PATCHED hid_update OK")
           '
 
-      - name: Compilar firmware de controles
+      - name: Compilar firmware D34 D35 D32
         run: |
           pio run
           mkdir -p salida
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
 
-      - name: Subir firmware de controles
+      - name: Subir firmware D34 D35 D32
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_JOYSTICK_OK
+          name: esp_8_bit_D34_D35_D32
           path: salida/3_firmware.bin
