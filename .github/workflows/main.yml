@@ -30,12 +30,20 @@ jobs:
                       txt = f.read()
                   if "uint32_t ir_get_key()" in txt:
                       patch = """uint32_t ir_get_key() {
+            static bool init = false;
+            if (!init) {
+              gpio_set_direction((gpio_num_t)14, GPIO_MODE_INPUT);
+              gpio_pullup_en((gpio_num_t)14);
+              gpio_set_direction((gpio_num_t)27, GPIO_MODE_INPUT);
+              gpio_pullup_en((gpio_num_t)27);
+              init = true;
+            }
             int vx = analogRead(32);
             int vy = analogRead(33);
-            if (vx < 1300) return 0x00FF22DD;
-            if (vx > 2800) return 0x00FFC23D;
-            if (vy < 1300) return 0x00FF629D;
-            if (vy > 2800) return 0x00FFA857;
+            if (vx > 100 && vx < 1200) return 0x00FF22DD;
+            if (vx > 2900) return 0x00FFC23D;
+            if (vy > 100 && vy < 1200) return 0x00FF629D;
+            if (vy > 2900) return 0x00FFA857;
             if (!gpio_get_level((gpio_num_t)14)) return 0x00FF02FD;
             if (!gpio_get_level((gpio_num_t)27)) return 0x00FF906F;
             return 0;
@@ -46,18 +54,14 @@ jobs:
                           f.write(txt)
           '
 
-      - name: Compilar archivos separados
+      - name: Compilar firmware de controles
         run: |
           pio run
-          pio run --target buildfs
           mkdir -p salida
-          cp ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin salida/1_bootloader.bin
-          cp .pio/build/esp32dev/partitions.bin salida/2_partitions.bin
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
-          cp .pio/build/esp32dev/spiffs.bin salida/4_juegos.bin
 
-      - name: Subir archivos BIN separados
+      - name: Subir firmware de controles
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_SEPARADOS_V2
-          path: salida/*.bin
+          name: esp_8_bit_CONTROLES
+          path: salida/3_firmware.bin
