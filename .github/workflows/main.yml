@@ -1,4 +1,4 @@
-name: Compilar ESP_8_BIT
+name: Ver Teclas ESP_8_BIT
 on:
   workflow_dispatch:
   push:
@@ -10,78 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO con D34 D35 y D32
+      - name: Inspeccionar funciones de control
         run: |
-          pip install -U platformio
-          cat << 'EOF' > platformio.ini
-          [platformio]
-          src_dir = .
-          [env:esp32dev]
-          platform = espressif32@3.5.0
-          board = esp32dev
-          framework = arduino
-          build_flags = -Wno-error=reorder -w
-          EOF
-          python3 -c '
-          with open("src/hid_server/hid_server.h", "r", errors="ignore") as f:
-              txt = f.read()
-
-          target = "int hid_update()"
-          if target in txt:
-              idx = txt.find(target)
-              brace = txt.find("{", idx)
-              if brace != -1:
-                  inject = """{
-            static bool j_init = false;
-            static uint8_t prev = 0;
-            static uint32_t btn_down_ms = 0;
-            if (!j_init) {
-              gpio_set_direction((gpio_num_t)32, GPIO_MODE_INPUT);
-              gpio_pullup_en((gpio_num_t)32);
-              j_init = true;
-            }
-            int vx = analogRead(34);
-            int vy = analogRead(35);
-
-            uint8_t cur = 0;
-            if (vx > 50 && vx < 1100) cur |= 1;   // Izquierda
-            if (vx > 3000)            cur |= 2;   // Derecha
-            if (vy > 50 && vy < 1100) cur |= 4;   // Arriba
-            if (vy > 3000)            cur |= 8;   // Abajo
-
-            bool pressed = !gpio_get_level((gpio_num_t)32);
-            if (pressed) {
-              if (btn_down_ms == 0) btn_down_ms = millis();
-              cur |= 16; // Enter / A
-              if (millis() - btn_down_ms > 900) cur |= 32; // Mantener 1s = Esc / Menu
-            } else {
-              btn_down_ms = 0;
-            }
-
-            uint8_t diff = cur ^ prev;
-            if (diff) {
-              if (diff & 1)  hid_key(0x50, (cur & 1)  ? 1 : 0);
-              if (diff & 2)  hid_key(0x4F, (cur & 2)  ? 1 : 0);
-              if (diff & 4)  hid_key(0x52, (cur & 4)  ? 1 : 0);
-              if (diff & 8)  hid_key(0x51, (cur & 8)  ? 1 : 0);
-              if (diff & 16) hid_key(0x28, (cur & 16) ? 1 : 0);
-              if (diff & 32) hid_key(0x29, (cur & 32) ? 1 : 0);
-              prev = cur;
-            }
-          """
-                  txt = txt[:brace] + inject + txt[brace+1:]
-                  with open("src/hid_server/hid_server.h", "w") as f:
-                      f.write(txt)
-          '
-
-      - name: Compilar firmware D34 D35 D32
-        run: |
-          pio run
-          mkdir -p salida
-          cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
-
-      - name: Subir firmware D34 D35 D32
-        uses: actions/upload-artifact@v4
-        with:
-          name: esp_8_bit_D34_D35_D32
-          path: salida/3_firmware.bin
+          echo "=== esp_8_bit.ino ==="
+          cat esp_8_bit.ino
+          echo "=== hid_server.h ==="
+          head -n 160 src/hid_server/hid_server.h
+          echo "=== gui.cpp teclas ==="
+          grep -n -C 5 "hid" src/gui.cpp || true
+          
