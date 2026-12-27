@@ -1,4 +1,4 @@
-name: Compilar ESP_8_BIT
+name: Ver Botones A y Start
 on:
   workflow_dispatch:
   push:
@@ -10,107 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO 2 Botones Separados D14 y D32
+      - name: Ver codigos A y Start en gui.cpp
         run: |
-          pip install -U platformio
-          cat << 'EOF' > platformio.ini
-          [platformio]
-          src_dir = .
-          [env:esp32dev]
-          platform = espressif32@3.5.0
-          board = esp32dev
-          framework = arduino
-          build_flags = -Wno-error=reorder -w
-          EOF
-          python3 -c '
-          with open("esp_8_bit.ino", "r", errors="ignore") as f:
-              ino = f.read()
-          ino = ino.replace("#define EMULATOR EMU_ATARI", "#define EMULATOR EMU_NES")
-          with open("esp_8_bit.ino", "w") as f:
-              f.write(ino)
-
-          with open("src/gui.cpp", "r", errors="ignore") as f:
-              txt = f.read()
-
-          decl = """#include <stdint.h>
-          extern "C" {
-            void pinMode(uint8_t pin, uint8_t mode);
-            int digitalRead(uint8_t pin);
-            uint16_t analogRead(uint8_t pin);
-            unsigned long millis();
-          }
-          """
-          txt = decl + txt
-          target = "int n = hid_get(buf,sizeof(buf));"
-          inject = """int n = hid_get(buf,sizeof(buf));
-            {
-              static bool j_init = false;
-              static uint8_t prev = 0;
-              static uint32_t btn_ms = 0;
-              if (!j_init) {
-                pinMode(32, 0x05);
-                pinMode(14, 0x05);
-                j_init = true;
-              }
-              int vx = analogRead(34);
-              int vy = analogRead(35);
-              uint8_t cur = 0;
-              if (vx < 1000) cur |= 1;   // Izquierda (80)
-              if (vx > 3000) cur |= 2;   // Derecha   (79)
-              if (vy < 1000) cur |= 4;   // Arriba    (82)
-              if (vy > 3000) cur |= 8;   // Abajo     (81)
-
-              // Pulsador negro en D14 = SALTAR (Boton A puro, sin Start)
-              if (digitalRead(14) == 0) {
-                cur |= 16;
-              }
-
-              // Boton SW en D32 = Start / Correr-Disparar (B), mantener = Menu
-              if (digitalRead(32) == 0) {
-                if (btn_ms == 0) btn_ms = millis();
-                if (millis() - btn_ms > 800) {
-                  cur |= 64; // Menu (58)
-                } else {
-                  cur |= 32; // Enter/Start (40) + B (225 LShift / 27 X)
-                }
-              } else {
-                btn_ms = 0;
-              }
-
-              uint8_t diff = cur ^ prev;
-              if (diff) {
-                if (diff & 1)  gui_key(80, (cur & 1)  ? 1 : 0, 0);
-                if (diff & 2)  gui_key(79, (cur & 2)  ? 1 : 0, 0);
-                if (diff & 4)  gui_key(82, (cur & 4)  ? 1 : 0, 0);
-                if (diff & 8)  gui_key(81, (cur & 8)  ? 1 : 0, 0);
-                if (diff & 16) {
-                  gui_key(224, (cur & 16) ? 1 : 0, 0);
-                  gui_key(29,  (cur & 16) ? 1 : 0, 0);
-                  gui_key(44,  (cur & 16) ? 1 : 0, 0);
-                }
-                if (diff & 32) {
-                  gui_key(40,  (cur & 32) ? 1 : 0, 0);
-                  gui_key(225, (cur & 32) ? 1 : 0, 0);
-                  gui_key(27,  (cur & 32) ? 1 : 0, 0);
-                }
-                if (diff & 64) gui_key(58, (cur & 64) ? 1 : 0, 0);
-                prev = cur;
-              }
-            }"""
-          assert target in txt, "No se encontro target en gui.cpp"
-          txt = txt.replace(target, inject, 1)
-          with open("src/gui.cpp", "w") as f:
-              f.write(txt)
-          '
-
-      - name: Compilar firmware 2 botones D14 y D32
-        run: |
-          pio run
-          mkdir -p salida
-          cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
-
-      - name: Subir firmware 2 botones
-        uses: actions/upload-artifact@v4
-        with:
-          name: esp_8_bit_2_BOTONES_LISTO
-          path: salida/3_firmware.bin
+          sed -n '1025,1085p' src/gui.cpp
+          
