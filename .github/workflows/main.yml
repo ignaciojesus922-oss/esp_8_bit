@@ -1,4 +1,4 @@
-name: Ver Boton A NES
+name: Compilar ESP_8_BIT
 on:
   workflow_dispatch:
   push:
@@ -10,7 +10,122 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Mostrar teclas de nofrendo
+      - name: Configurar PlatformIO Salto Puro event_joypad1_a
         run: |
-          grep -rn -C 15 "INP_PAD_A" src/
-          
+          pip install -U platformio
+          cat << 'EOF' > platformio.ini
+          [platformio]
+          src_dir = .
+          [env:esp32dev]
+          platform = espressif32@3.5.0
+          board = esp32dev
+          framework = arduino
+          build_flags = -Wno-error=reorder -w
+          EOF
+          python3 -c '
+          import glob
+          with open("esp_8_bit.ino", "r", errors="ignore") as f:
+              ino = f.read()
+          ino = ino.replace("#define EMULATOR EMU_ATARI", "#define EMULATOR EMU_NES")
+          with open("esp_8_bit.ino", "w") as f:
+              f.write(ino)
+
+          # Conectar keycode 99 directo a event_joypad1_a en el wrapper de nofrendo
+          patched_nes = False
+          for p in glob.glob("src/**/*.*", recursive=True):
+              if p.endswith((".h", ".cpp", ".c")):
+                  t = open(p, "r", errors="ignore").read()
+                  if "event_joypad1_a" in t and "event.c" not in p:
+                      for line in t.splitlines():
+                          if "event_joypad1_a" in line:
+                              new_line = "case 99: " + line.strip()
+                              t = t.replace(line, new_line + "\n" + line, 1)
+                              open(p, "w").write(t)
+                              print("CONECTADO SALTO A EN:", p, "->", new_line)
+                              patched_nes = True
+                              break
+              if patched_nes:
+                  break
+          assert patched_nes, "No se encontro wrapper de event_joypad1_a"
+
+          with open("src/gui.cpp", "r", errors="ignore") as f:
+              txt = f.read()
+
+          decl = """#include <stdint.h>
+          extern "C" {
+            void pinMode(uint8_t pin, uint8_t mode);
+            int digitalRead(uint8_t pin);
+            uint16_t analogRead(uint8_t pin);
+            unsigned long millis();
+          }
+          """
+          txt = decl + txt
+          target = "int n = hid_get(buf,sizeof(buf));"
+          inject = """int n = hid_get(buf,sizeof(buf));
+            {
+              static bool j_init = false;
+              static uint8_t prev = 0;
+              static uint32_t btn_ms = 0;
+              if (!j_init) {
+                pinMode(32, 0x05);
+                pinMode(14, 0x05);
+                pinMode(13, 0x05);
+                pinMode(27, 0x05);
+                pinMode(33, 0x05);
+                j_init = true;
+              }
+              int vx = analogRead(34);
+              int vy = analogRead(35);
+              uint8_t cur = 0;
+              if (vx < 1000) cur |= 1;   // Izquierda (80)
+              if (vx > 3000) cur |= 2;   // Derecha   (79)
+              if (vy < 1000) cur |= 4;   // Arriba    (82)
+              if (vy > 3000) cur |= 8;   // Abajo     (81)
+
+              // Pulsador negro (D14) = SALTAR PURO (keycode 99 -> event_joypad1_a)
+              bool jump_btn = (digitalRead(14) == 0) || (digitalRead(13) == 0) || (digitalRead(27) == 0) || (digitalRead(33) == 0);
+              if (jump_btn) {
+                cur |= 16;
+              }
+
+              // Boton joystick (D32) = Toque corto Start/Pausa (40), Mantener = Menu (58)
+              if (digitalRead(32) == 0) {
+                if (btn_ms == 0) btn_ms = millis();
+                if (millis() - btn_ms > 800) {
+                  cur |= 64;
+                } else {
+                  cur |= 32;
+                }
+              } else {
+                btn_ms = 0;
+              }
+
+              uint8_t diff = cur ^ prev;
+              if (diff) {
+                if (diff & 1)  gui_key(80, (cur & 1)  ? 1 : 0, 0);
+                if (diff & 2)  gui_key(79, (cur & 2)  ? 1 : 0, 0);
+                if (diff & 4)  gui_key(82, (cur & 4)  ? 1 : 0, 0);
+                if (diff & 8)  gui_key(81, (cur & 8)  ? 1 : 0, 0);
+                if (diff & 16) gui_key(99, (cur & 16) ? 1 : 0, 0);
+                if (diff & 32) gui_key(40, (cur & 32) ? 1 : 0, 0);
+                if (diff & 64) gui_key(58, (cur & 64) ? 1 : 0, 0);
+                prev = cur;
+              }
+            }"""
+          assert target in txt, "No se encontro target en gui.cpp"
+          txt = txt.replace(target, inject, 1)
+          with open("src/gui.cpp", "w") as f:
+              f.write(txt)
+          '
+
+      - name: Compilar firmware Salto A Directo
+        run: |
+          pio run
+          mkdir -p salida
+          cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
+
+      - name: Subir firmware Salto A Directo
+        uses: actions/upload-artifact@v4
+        with:
+          name: esp_8_bit_SALTO_A_DIRECTO
+          path: salida/3_firmware.bin
