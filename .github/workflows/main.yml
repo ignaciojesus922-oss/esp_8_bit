@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO Mario Salto Audio y Juegos
+      - name: Configurar PlatformIO 2 Botones Separados D14 y D32
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -60,19 +60,21 @@ jobs:
               if (vy < 1000) cur |= 4;   // Arriba    (82)
               if (vy > 3000) cur |= 8;   // Abajo     (81)
 
+              // Pulsador negro en D14 = SALTAR (Boton A puro, sin Start)
+              if (digitalRead(14) == 0) {
+                cur |= 16;
+              }
+
+              // Boton SW en D32 = Start / Correr-Disparar (B), mantener = Menu
               if (digitalRead(32) == 0) {
                 if (btn_ms == 0) btn_ms = millis();
                 if (millis() - btn_ms > 800) {
-                  cur |= 32; // Mantener D32 = Menu / Home (58)
+                  cur |= 64; // Menu (58)
                 } else {
-                  cur |= 16; // Toque D32 = Saltar A (44 Space + 29 Z + 40 Enter)
+                  cur |= 32; // Enter/Start (40) + B (225 LShift / 27 X)
                 }
               } else {
                 btn_ms = 0;
-              }
-
-              if (digitalRead(14) == 0) {
-                cur |= 64;   // Boton D14 = Correr / Fuego B (27 X + 224 LCtrl)
               }
 
               uint8_t diff = cur ^ prev;
@@ -82,15 +84,16 @@ jobs:
                 if (diff & 4)  gui_key(82, (cur & 4)  ? 1 : 0, 0);
                 if (diff & 8)  gui_key(81, (cur & 8)  ? 1 : 0, 0);
                 if (diff & 16) {
-                  gui_key(44, (cur & 16) ? 1 : 0, 0);
-                  gui_key(29, (cur & 16) ? 1 : 0, 0);
-                  gui_key(40, (cur & 16) ? 1 : 0, 0);
+                  gui_key(224, (cur & 16) ? 1 : 0, 0);
+                  gui_key(29,  (cur & 16) ? 1 : 0, 0);
+                  gui_key(44,  (cur & 16) ? 1 : 0, 0);
                 }
-                if (diff & 32) gui_key(58, (cur & 32) ? 1 : 0, 0);
-                if (diff & 64) {
-                  gui_key(27,  (cur & 64) ? 1 : 0, 0);
-                  gui_key(224, (cur & 64) ? 1 : 0, 0);
+                if (diff & 32) {
+                  gui_key(40,  (cur & 32) ? 1 : 0, 0);
+                  gui_key(225, (cur & 32) ? 1 : 0, 0);
+                  gui_key(27,  (cur & 32) ? 1 : 0, 0);
                 }
+                if (diff & 64) gui_key(58, (cur & 64) ? 1 : 0, 0);
                 prev = cur;
               }
             }"""
@@ -100,14 +103,14 @@ jobs:
               f.write(txt)
           '
 
-      - name: Compilar firmware con salto Mario
+      - name: Compilar firmware 2 botones D14 y D32
         run: |
           pio run
           mkdir -p salida
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
 
-      - name: Subir firmware con salto Mario
+      - name: Subir firmware 2 botones
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_MARIO_SALTA
+          name: esp_8_bit_2_BOTONES_LISTO
           path: salida/3_firmware.bin
