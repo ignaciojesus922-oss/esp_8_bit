@@ -10,7 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Configurar PlatformIO Salto Puro NES
+      - name: Configurar PlatformIO Salto Puro Mario
         run: |
           pip install -U platformio
           cat << 'EOF' > platformio.ini
@@ -28,14 +28,6 @@ jobs:
           ino = ino.replace("#define EMULATOR EMU_ATARI", "#define EMULATOR EMU_NES")
           with open("esp_8_bit.ino", "w") as f:
               f.write(ino)
-
-          # Ver y parchar key() en nofrendo para que keycode 44 (Space) sea puro Boton A (sin Start)
-          import glob
-          for p in glob.glob("src/**/*.*", recursive=True):
-              if p.endswith((".h", ".cpp")):
-                  t = open(p, "r", errors="ignore").read()
-                  if "void key(int keycode" in t and "nofrendo" in p.lower():
-                      print("ENCONTRADO NOFRENDO KEY EN:", p)
 
           with open("src/gui.cpp", "r", errors="ignore") as f:
               txt = f.read()
@@ -71,7 +63,7 @@ jobs:
               if (vy < 1000) cur |= 4;   // Arriba    (82)
               if (vy > 3000) cur |= 8;   // Abajo     (81)
 
-              // Pulsador negro (D14, D13, D27 o D33) = SALTAR PURO
+              // Pulsador negro (D14) = SALTAR PURO (Boton A sin B)
               bool jump_btn = (digitalRead(14) == 0) || (digitalRead(13) == 0) || (digitalRead(27) == 0) || (digitalRead(33) == 0);
               if (jump_btn) {
                 cur |= 16;
@@ -97,10 +89,8 @@ jobs:
                 if (diff & 8)  gui_key(81, (cur & 8)  ? 1 : 0, 0);
                 if (diff & 16) {
                   int st = (cur & 16) ? 1 : 0;
-                  gui_key(44, st, 0);
-                  gui_key(224, st, 1);
                   gui_key(226, st, 4);
-                  gui_key(29, st, 0);
+                  gui_key(225, st, 2);
                 }
                 if (diff & 32) gui_key(40, (cur & 32) ? 1 : 0, 0);
                 if (diff & 64) gui_key(58, (cur & 64) ? 1 : 0, 0);
@@ -113,14 +103,14 @@ jobs:
               f.write(txt)
           '
 
-      - name: Compilar firmware salto multi-pin
+      - name: Compilar firmware salto Mario final
         run: |
           pio run
           mkdir -p salida
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
 
-      - name: Subir firmware salto multi-pin
+      - name: Subir firmware salto Mario final
         uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_SALTO_OK
+          name: esp_8_bit_MARIO_SALTO_FINAL
           path: salida/3_firmware.bin
