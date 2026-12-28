@@ -15,8 +15,7 @@ jobs:
           board = esp32dev
           framework = arduino
           board_build.partitions = default.csv
-          build_unflags = -Werror
-          build_flags = -DEMU_NES -Wno-error=reorder
+          build_flags = -w -Wno-error
           EOF
           mkdir -p data/nofrendo
           python3 -c '
