@@ -10,6 +10,9 @@ jobs:
       - name: Configurar PlatformIO y meter juegos NES con nombre corto
         run: |
           cat << 'EOF' > platformio.ini
+          [platformio]
+          src_dir = .
+
           [env:esp32dev]
           platform = espressif32@3.5.0
           board = esp32dev
