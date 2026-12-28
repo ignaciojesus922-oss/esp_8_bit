@@ -35,7 +35,7 @@ jobs:
       - name: Preparar paquete completo
         run: |
           mkdir -p salida
-          cp .pio/build/esp32dev/bootloader.bin salida/1_bootloader.bin
+          cp ~/.platformio/packages/framework-arduinoespressif32/tools/sdk/bin/bootloader_dio_40m.bin salida/1_bootloader.bin
           cp .pio/build/esp32dev/partitions.bin salida/2_particiones.bin
           cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
           cp .pio/build/esp32dev/spiffs.bin salida/4_juegos.bin
