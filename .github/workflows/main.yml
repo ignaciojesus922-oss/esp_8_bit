@@ -1,46 +1,41 @@
 name: Compilar ESP_8_BIT
-on:
-  workflow_dispatch:
-  push:
-    branches: [ master ]
-
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      - name: Instalar PlatformIO
+        run: pip install -U platformio
       - name: Configurar PlatformIO y meter juegos NES con nombre corto
         run: |
-          pip install -U platformio
           cat << 'EOF' > platformio.ini
-          [platformio]
-          src_dir = .
           [env:esp32dev]
           platform = espressif32@3.5.0
           board = esp32dev
           framework = arduino
-          build_flags = -Wno-error=reorder -w
+          build_flags = -DEMU_NES
           EOF
-          mkdir -p data/nofrendo data/smsplus data/atari800
+          mkdir -p data/nofrendo
           python3 -c '
-          import glob, shutil, re
-          for i, f in enumerate(sorted(glob.glob("*.nes"))):
-              short = re.sub(r"[^a-zA-Z0-9]", "", f[:-4])[:14].lower()
-              if not short: short = f"juego{i}"
-              dest = f"data/nofrendo/{short}.nes"
-              print("Copiando:", f, "->", dest)
-              shutil.copy(f, dest)
+          import glob, os, shutil, re
+          for f in sorted(glob.glob("*.nes")):
+              base = re.sub(r"[^a-z0-9]", "", os.path.splitext(f)[0].lower())[:10] + ".nes"
+              print(f"Copiando: {f} -> data/nofrendo/{base}")
+              shutil.copy(f, f"data/nofrendo/{base}")
           '
-
-      - name: Generar particion de juegos
+      - name: Compilar Firmware y Juegos
         run: |
+          pio run
           pio run --target buildfs
+      - name: Preparar paquete completo
+        run: |
           mkdir -p salida
+          cp .pio/build/esp32dev/bootloader.bin salida/1_bootloader.bin
+          cp .pio/build/esp32dev/partitions.bin salida/2_particiones.bin
+          cp .pio/build/esp32dev/firmware.bin salida/3_firmware.bin
           cp .pio/build/esp32dev/spiffs.bin salida/4_juegos.bin
-
-      - name: Subir archivo de juegos
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: esp_8_bit_MIS_JUEGOS
-          path: salida/4_juegos.bin
+          name: esp_8_bit_COMPLETO
+          path: salida/*.bin
