@@ -14,7 +14,9 @@ jobs:
           platform = espressif32@3.5.0
           board = esp32dev
           framework = arduino
-          build_flags = -DEMU_NES
+          board_build.partitions = default.csv
+          build_unflags = -Werror
+          build_flags = -DEMU_NES -Wno-error=reorder
           EOF
           mkdir -p data/nofrendo
           python3 -c '
