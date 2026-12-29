@@ -19,7 +19,6 @@
 #include "emu.h"
 
 using namespace std;
-#include <Arduino.h>
 
 string get_ext(const string& s)
 {
@@ -1002,6 +1001,8 @@ void gui_start(Emu* emu, const char* path)
     _gui.insert_default(path);
     _overlay.init(emu->video_buffer(),emu->width,emu->height,emu->flavor);
 }
+#include <Arduino.h>
+
 
 void gui_update()
 {    static bool init_hw = false;
