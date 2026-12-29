@@ -445,22 +445,7 @@ public:
 
     virtual int update()
 {
-    static bool init_joy = false;
-    if (!init_joy) {
-        pinMode(32, INPUT_PULLUP);
-        pinMode(14, INPUT_PULLUP);
-        pinMode(27, INPUT_PULLUP);
-        init_joy = true;
-    }
-    int vx = analogRead(34);
-    int vy = analogRead(35);
-    pad(vx < 1000, event_joypad1_left);
-    pad(vx > 3000, event_joypad1_right);
-    pad(vy < 1000, event_joypad1_up);
-    pad(vy > 3000, event_joypad1_down);
-    pad(digitalRead(32) == LOW, event_joypad1_start);
-    pad(digitalRead(14) == LOW, event_joypad1_a);
-    pad(digitalRead(27) == LOW, event_joypad1_b);
+
 
     if (_nofrendo_rom)
         _lines = nes_emulate_frame(true);
