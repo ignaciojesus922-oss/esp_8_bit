@@ -1,4 +1,4 @@
-#include <Arduino.h>
+
 
 /* Copyright (c) 2020, Peter Barrett
 **
@@ -19,6 +19,7 @@
 #include "emu.h"
 
 using namespace std;
+#include <Arduino.h>
 
 string get_ext(const string& s)
 {
