@@ -1037,7 +1037,8 @@ void gui_update()
         menu_sent = true;
     }
     if (!sw && sw_prev && !menu_sent) {
-        gui_key(40, 1, 0); gui_key(40, 0, 0); gui_key(44, 1, 0); gui_key(44, 0, 0);
+            gui_key(40, 1, 0); gui_key(40, 0, 0); gui_key(44, 1, 0); gui_key(44, 0, 0);
+        
         
     }
     sw_prev = sw;
