@@ -1055,7 +1055,7 @@ void gui_update()
     if (n > 0)
         gui_hid(buf,n);
 }
-
+}
 void gui_key(int keycode, int pressed, int mods)
 {
     if (!_gui.key(keycode,pressed,mods))
