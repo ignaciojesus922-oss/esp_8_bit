@@ -1,3 +1,4 @@
+#include <Arduino.h>
 
 /* Copyright (c) 2020, Peter Barrett
 **
