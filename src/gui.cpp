@@ -1025,7 +1025,7 @@ void gui_update()
     if (r != st_r) { gui_key(79, r, 0); st_r = r; }
     if (u != st_u) { gui_key(82, u, 0); st_u = u; }
     if (d != st_d) { gui_key(81, d, 0); st_d = d; }
-    if (a != st_a) { gui_key(225, a, 0); st_a = a; }
+    if (a != st_a) { gui_key(225, a, 0); gui_key(44, a, 0); st_a = a; 
     if (b != st_b) { gui_key(226, b, 0); st_b = b; }
 
     static uint32_t t_sw = 0;
@@ -1037,7 +1037,8 @@ void gui_update()
         menu_sent = true;
     }
     if (!sw && sw_prev && !menu_sent) {
-        gui_key(40, 1, 0); gui_key(40, 0, 0);
+        gui_key(40, 1, 0); gui_key(40, 0, 0); gui_key(44, 1, 0); gui_key(44, 0, 0);
+        
     }
     sw_prev = sw;
 
