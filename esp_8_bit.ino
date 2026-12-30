@@ -21,6 +21,7 @@
 #define PERF  // some stats about where we spend our time
 #include "src/emu.h"
 #include "src/video_out.h"
+#include <Arduino.h>
 
 // esp_8_bit
 // Atari 8 computers, NES and SMS game consoles on your TV with nothing more than a ESP32 and a sense of nostalgia
@@ -121,8 +122,11 @@ void setup()
   emu_init();
   video_init(_emu->cc_width,_emu->flavor,_emu->composite_palette(),_emu->standard); // start the A/V pump on app core
   #else
-  xTaskCreatePinnedToCore(emu_task, "emu_task", EMULATOR == EMU_NES ? 5*1024 : 3*1024, NULL, 0, NULL, 0); // nofrendo needs 5k word stack, start on core 0
+  xTaskCreatePinnedToCore(emu_task, "emu_task", EMULATOR == EMU_NES ? 5*1024 : 3*1024, NULL, 0, NULL, 0); // nofrendo needs 5k word stack, start on core 
   #endif
+      pinMode(32, INPUT_PULLUP);
+    pinMode(14, INPUT_PULLUP);
+    pinMode(27, INPUT_PULLUP);
 }
 
 #ifdef PERF
@@ -165,6 +169,30 @@ void loop()
   
   // update the bluetooth edr/hid stack
   hid_update();
+    int vx = analogRead(34);
+    int vy = analogRead(35);
+    static bool st_l = 0, st_r = 0, st_u = 0, st_d = 0, st_a = 0;
+    bool l = (vx < 1000), r = (vx > 3000), u = (vy < 1000), d = (vy > 3000);
+    bool a = (digitalRead(14) == LOW);
+
+    if (l != st_l) { gui_key(80, l, 0); st_l = l; }
+    if (r != st_r) { gui_key(79, r, 0); st_r = r; }
+    if (u != st_u) { gui_key(82, u, 0); st_u = u; }
+    if (d != st_d) { gui_key(81, d, 0); st_d = d; }
+    if (a != st_a) { gui_key(225, a, 0); gui_key(44, a, 0); st_a = a; }
+
+    static uint32_t t_sw = 0;
+    static bool sw_prev = false, menu_sent = false;
+    bool sw = (digitalRead(32) == LOW);
+    if (sw && !sw_prev) { t_sw = millis(); menu_sent = false; }
+    if (sw && !menu_sent && (millis() - t_sw > 800)) {
+        gui_key(58, 1, 0); gui_key(58, 0, 0);
+        menu_sent = true;
+    }
+    if (!sw && sw_prev && !menu_sent) {
+        gui_key(40, 1, 0); gui_key(40, 0, 0); gui_key(44, 1, 0); gui_key(44, 0, 0);
+    }
+    sw_prev = sw;
 
   // Dump some stats
   perf();
