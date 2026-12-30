@@ -1001,47 +1001,9 @@ void gui_start(Emu* emu, const char* path)
     _gui.insert_default(path);
     _overlay.init(emu->video_buffer(),emu->width,emu->height,emu->flavor);
 }
-#include <Arduino.h>
-
-
-void gui_update()
-{    static bool init_hw = false;
-    if (!init_hw) {
-        pinMode(32, INPUT_PULLUP);
-        pinMode(14, INPUT_PULLUP);
-        pinMode(27, INPUT_PULLUP);
-        init_hw = true;
-    }
-
-    int vx = analogRead(34);
-    int vy = analogRead(35);
-
-    static bool st_l = 0, st_r = 0, st_u = 0, st_d = 0, st_a = 0, st_b = 0;
-    bool l = (vx < 1000), r = (vx > 3000), u = (vy < 1000), d = (vy > 3000);
-    bool a = (digitalRead(14) == LOW);
-    bool b = (digitalRead(27) == LOW);
-
-    if (l != st_l) { gui_key(80, l, 0); st_l = l; }
-    if (r != st_r) { gui_key(79, r, 0); st_r = r; }
-    if (u != st_u) { gui_key(82, u, 0); st_u = u; }
-    if (d != st_d) { gui_key(81, d, 0); st_d = d; }
-    if (a != st_a) { gui_key(225, a, 0); gui_key(44, a, 0); st_a = a; 
-    if (b != st_b) { gui_key(226, b, 0); st_b = b; }
-
-    static uint32_t t_sw = 0;
-    static bool sw_prev = false, menu_sent = false;
-    bool sw = (digitalRead(32) == LOW);
-    if (sw && !sw_prev) { t_sw = millis(); menu_sent = false; }
-    if (sw && !menu_sent && (millis() - t_sw > 800)) {
-        gui_key(58, 1, 0); gui_key(58, 0, 0);
-        menu_sent = true;
-    }
-    if (!sw && sw_prev && !menu_sent) {
-            gui_key(40, 1, 0); gui_key(40, 0, 0); gui_key(44, 1, 0); gui_key(44, 0, 0);
-        
-        
-    }
-    sw_prev = sw;
+    void gui_update()
+{
+    
 
     _gui.update_audio();
     _gui.update_video();
@@ -1055,7 +1017,7 @@ void gui_update()
     if (n > 0)
         gui_hid(buf,n);
 }
-}
+
 void gui_key(int keycode, int pressed, int mods)
 {
     if (!_gui.key(keycode,pressed,mods))
